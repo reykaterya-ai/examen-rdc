@@ -1,0 +1,6 @@
+{
+  "name": "Examen d'État RDC",
+  "description": "Application légère de préparation à l'Examen d'État en RD Congo : cours par chapitre, vidéos courtes, QCM, examens blancs chronométrés, mode hors ligne et paiement Mobile Money en USD ou CDF.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

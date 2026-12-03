@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="96" fill="#0055A4"/>
+  <!-- Gold 5-point star (DRC emblem) -->
+  <polygon points="256,82 276,144 342,144 289,182 309,244 256,206 203,244 223,182 170,144 236,144" fill="#F59E0B"/>
+  <!-- Open book -->
+  <path d="M256 268 C210 250, 148 250, 108 266 L108 402 C148 386, 210 386, 256 406 C302 386, 364 386, 404 402 L404 266 C364 250, 302 250, 256 268 Z" fill="#FFFFFF"/>
+  <path d="M256 268 L256 406" stroke="#0055A4" stroke-width="10" stroke-linecap="round"/>
+  <path d="M138 300 C168 290, 204 292, 232 302 M138 334 C168 324, 204 326, 232 336 M138 368 C168 358, 204 360, 232 370" stroke="#0055A4" stroke-width="8" stroke-linecap="round" fill="none" opacity="0.28"/>
+  <path d="M374 300 C344 290, 308 292, 280 302 M374 334 C344 324, 308 326, 280 336 M374 368 C344 358, 308 360, 280 370" stroke="#0055A4" stroke-width="8" stroke-linecap="round" fill="none" opacity="0.28"/>
+</svg>
