@@ -1,6 +1,4 @@
 import crypto from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
 import type {
   AppSettings,
   CourseSubject,
@@ -36,8 +34,6 @@ export interface DatabaseState {
 }
 
 const CURRENT_CATALOG_VERSION = 3;
-const DATA_DIR = path.resolve(process.cwd(), 'data');
-const DB_PATH = path.join(DATA_DIR, 'exetat-db.json');
 
 const SESSION_SECRET =
   process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim().length >= 16
@@ -47,11 +43,7 @@ const SESSION_SECRET =
 function normalizeCoursesWithCodes(courses: CourseSubject[]): CourseSubject[] {
   return courses.map((c) => {
     const opt = normalizeOptionSection(c.option);
-    return {
-      ...c,
-      option: opt,
-      optionCode: c.optionCode || getOptionCode(opt),
-    };
+    return { ...c, option: opt, optionCode: c.optionCode || getOptionCode(opt) };
   });
 }
 
@@ -63,8 +55,7 @@ function normalizeQuestionsWithCodes(questions: Question[]): Question[] {
       option: opt,
       optionCode: q.optionCode || getOptionCode(opt),
       sourceType: q.sourceType ?? 'entrainement',
-      sourceReference:
-        q.sourceReference ?? 'Sujet d’entraînement conforme au programme national E.32',
+      sourceReference: q.sourceReference ?? 'Sujet d’entraînement conforme au programme national E.32',
     };
   });
 }
@@ -83,135 +74,14 @@ function createInitialDb(): DatabaseState {
   };
 }
 
-function migrateUsers(rawUsers: StoredStudentUser[]): StoredStudentUser[] {
-  return rawUsers.map((u, idx) => ({
-    ...u,
-    email:
-      typeof u.email === 'string' && u.email.trim().length > 0
-        ? u.email.trim().toLowerCase()
-        : `eleve${idx + 1}@exetat.cd`,
-    option: normalizeOptionSection(u.option),
-  }));
+// Stockage en mémoire (RAM) pour Vercel
+export const db: DatabaseState = createInitialDb();
+
+export function saveDb(_db: DatabaseState): void {
+  // Sur Vercel, on ne sauvegarde pas sur le disque. 
+  // La base de données reste en mémoire pendant que le serveur tourne.
+  // Cette fonction est vide pour éviter les erreurs de fichier.
 }
-
-function mergeCatalogLatest(state: DatabaseState): { state: DatabaseState; changed: boolean } {
-  if (state.catalogVersion === CURRENT_CATALOG_VERSION) {
-    return { state, changed: false };
-  }
-
-  const normalizedCourses = normalizeCoursesWithCodes(state.courses);
-  const existingCourseIds = new Set(normalizedCourses.map((c) => c.id));
-  for (const seedCourse of SEED_COURSES) {
-    if (!existingCourseIds.has(seedCourse.id)) {
-      const opt = normalizeOptionSection(seedCourse.option);
-      normalizedCourses.push({
-        ...structuredClone(seedCourse),
-        option: opt,
-        optionCode: getOptionCode(opt),
-      });
-    }
-  }
-
-  const normalizedQuestions = normalizeQuestionsWithCodes(state.questions);
-  const existingQuestionIds = new Set(normalizedQuestions.map((q) => q.id));
-  for (const seedQ of SEED_QUESTIONS) {
-    if (!existingQuestionIds.has(seedQ.id)) {
-      const opt = normalizeOptionSection(seedQ.option);
-      normalizedQuestions.push({
-        ...structuredClone(seedQ),
-        option: opt,
-        optionCode: getOptionCode(opt),
-        sourceType: seedQ.sourceType ?? 'entrainement',
-        sourceReference:
-          seedQ.sourceReference ?? 'Sujet d’entraînement conforme au programme national E.32',
-      });
-    }
-  }
-
-  const existingPastExamIds = new Set(state.pastExams.map((e) => e.id));
-  const mergedPastExams = [...state.pastExams];
-  for (const seedExam of SEED_PAST_EXAMS) {
-    if (!existingPastExamIds.has(seedExam.id)) {
-      mergedPastExams.push(structuredClone(seedExam));
-    }
-  }
-
-  const existingPayIds = new Set(state.payments.map((p) => p.id));
-  const updatedPayments = state.payments.map((p) =>
-    p.id === 'pay-2' && p.amount === 5700
-      ? { ...p, amount: 5000, exchangeRateUsed: 2500 }
-      : p
-  );
-  for (const seedPay of SEED_PAYMENTS) {
-    if (!existingPayIds.has(seedPay.id)) {
-      updatedPayments.push(structuredClone(seedPay));
-    }
-  }
-
-  return {
-    changed: true,
-    state: {
-      ...state,
-      catalogVersion: CURRENT_CATALOG_VERSION,
-      settings: {
-        ...state.settings,
-        usdToCdf: 2500,
-        subscriptionUsd: 2,
-        updatedAt: new Date().toISOString(),
-      },
-      courses: normalizedCourses,
-      questions: normalizedQuestions,
-      pastExams: mergedPastExams,
-      payments: updatedPayments,
-    },
-  };
-}
-
-function loadDb(): DatabaseState {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  if (!fs.existsSync(DB_PATH)) {
-    const initial = createInitialDb();
-    saveDb(initial);
-    return initial;
-  }
-  try {
-    const raw = fs.readFileSync(DB_PATH, 'utf8');
-    const parsed = JSON.parse(raw) as Partial<DatabaseState>;
-    const migratedUsers = Array.isArray(parsed.users)
-      ? migrateUsers(parsed.users)
-      : structuredClone(SEED_USERS);
-    const baseState: DatabaseState = {
-      catalogVersion: typeof parsed.catalogVersion === 'number' ? parsed.catalogVersion : 1,
-      settings: parsed.settings ?? { ...SEED_SETTINGS },
-      courses: Array.isArray(parsed.courses) ? parsed.courses : structuredClone(SEED_COURSES),
-      questions: Array.isArray(parsed.questions) ? parsed.questions : structuredClone(SEED_QUESTIONS),
-      pastExams: Array.isArray(parsed.pastExams) ? parsed.pastExams : structuredClone(SEED_PAST_EXAMS),
-      users: migratedUsers,
-      payments: Array.isArray(parsed.payments) ? parsed.payments : structuredClone(SEED_PAYMENTS),
-      attempts: Array.isArray(parsed.attempts) ? parsed.attempts : structuredClone(SEED_ATTEMPTS),
-      adminCredentialHash:
-        typeof parsed.adminCredentialHash === 'string' ? parsed.adminCredentialHash : null,
-    };
-    const { state, changed } = mergeCatalogLatest(baseState);
-    if (changed) {
-      saveDb(state);
-    }
-    return state;
-  } catch {
-    const initial = createInitialDb();
-    saveDb(initial);
-    return initial;
-  }
-}
-
-export function saveDb(db: DatabaseState): void {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  const tmpPath = `${DB_PATH}.tmp`;
-  fs.writeFileSync(tmpPath, JSON.stringify(db, null, 2), 'utf8');
-  fs.renameSync(tmpPath, DB_PATH);
-}
-
-export const db: DatabaseState = loadDb();
 
 export function sanitizeStudentUser(user: StoredStudentUser): StudentUser {
   const { passwordHash: _removed, ...safeUser } = user;
